@@ -208,8 +208,11 @@ h2 {
   font-size: 14.5px;
   background: #fff;
 }
-.chip:hover {
-  border-color: var(--tinta);
+@media (hover: hover) {
+  .chip:hover {
+    background: var(--ciano);
+    border-color: var(--ciano);
+  }
 }
 .chip[aria-pressed='true'] {
   background: var(--tinta);
@@ -281,9 +284,6 @@ h1 {
   text-decoration: none;
   transition: background 0.2s;
 }
-#menu a:hover {
-  background: #fff;
-}
 #menu b,
 .produto h3 b {
   color: var(--elo);
@@ -308,6 +308,14 @@ h1 {
 }
 .seta {
   width: 24px;
+}
+@media (hover: hover) {
+  #menu a:hover {
+    background: var(--ciano);
+  }
+  #menu a:hover :is(b, span) {
+    color: var(--tinta);
+  }
 }
 
 #produtos {
