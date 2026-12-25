@@ -27,4 +27,4 @@ Para incluir um case, acrescente o código em `catalogo.js` e, com o mesmo códi
 
 ## Fonte
 
-Plus Jakarta Sans, sob a licença em `fontes/LICENSE-PlusJakartaSans.txt`.
+Montserrat, a mesma do site da Wconnect, sob a licença em `fontes/LICENSE-Montserrat.txt`.

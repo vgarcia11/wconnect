@@ -153,21 +153,21 @@ export const premios = [
 ].map(([ano, nome, projeto]) => ({ ano, nome, projeto }));
 
 // Peças das ilustrações: retângulo, linha, círculo e texto.
-const R = (x, y, w, h, f, r = 8, e = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${e}/>`,
-  L = (d, c = '#143e6b', w = 5, e = '') =>
+const R = (x, y, w, h, f, r = 3, e = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${e}/>`,
+  L = (d, c = '#0A2036', w = 5, e = '') =>
     `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${e}/>`,
   C = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`,
-  T = (x, y, t, f = '#143e6b', s = 14) =>
-    `<text x="${x}" y="${y}" fill="${f}" font-size="${s}" font-weight="700" font-family="Plus Jakarta Sans,sans-serif">${t}</text>`,
+  T = (x, y, t, f = '#0A2036', s = 13) =>
+    `<text x="${x}" y="${y}" fill="${f}" font-size="${s}" font-weight="600" font-family="Montserrat,sans-serif">${t}</text>`,
   W = '#fff',
-  N = '#143e6b',
-  S = '#45abe4',
-  Te = '#0092c5',
-  P = '#cfe6f6',
-  Y = '#ffd95a',
-  G = '#7fd8a0';
+  N = '#0A2036',
+  S = '#0B9BE2',
+  Te = '#3E86C4',
+  P = '#CFE2F0',
+  Y = '#CFE2F0',
+  G = '#5FB894';
 const win = (x, y, w, h) =>
-  R(x + 5, y + 7, w, h, '#06203a', 12, 'opacity=".2"') + R(x, y, w, h, W, 12) + C(x + 14, y + 13, 3.5, S) + C(x + 26, y + 13, 3.5, P);
+  R(x + 5, y + 7, w, h, '#06182B', 12, 'opacity=".2"') + R(x, y, w, h, W, 12) + C(x + 14, y + 13, 3.5, S) + C(x + 26, y + 13, 3.5, P);
 const art = {
   at: [
     S,
@@ -199,7 +199,7 @@ const art = {
       L('M70 104c50 0 60-34 100-32s50-18 80-24', N, 4),
   ],
   cr: [
-    '#3d81db',
+    '#3E86C4',
     ['Proposta', 'Análise', 'Contrato']
       .map(
         (t, i) =>
@@ -225,7 +225,7 @@ const art = {
       R(102, 110, 8, 8, N, 1) +
       R(116, 122, 12, 8, N, 1) +
       R(104, 128, 8, 10, N, 1) +
-      R(186, 34, 82, 150, '#06203a', 14) +
+      R(186, 34, 82, 150, '#06182B', 14) +
       R(192, 42, 70, 134, W, 9) +
       C(227, 96, 25, G) +
       L('m216 97 8 8 15-17') +

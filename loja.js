@@ -62,7 +62,7 @@ function mensagem() {
 
 function mostrarFixos() {
   $('of').innerHTML = ofertas.map((o, i) => {
-    const barras = [50, 74, 62, 96, 84, 112, 134].map((h, j) => `<rect x="${j * 60}" y="${150 - h}" width="44" height="${h}" rx="8" fill="${j > 4 ? '#fff' : '#1f84bd'}"/>`).join('');
+    const barras = [50, 74, 62, 96, 84, 112, 134].map((h, j) => `<rect x="${j * 60}" y="${150 - h}" width="44" height="${h}" rx="2" fill="${j > 4 ? '#0B9BE2' : '#1B3A5C'}"/>`).join('');
     return `<button data-oferta="${i}"><span><h3>${escapa(o.nome)}</h3><p>${escapa(o.descricao)}</p></span>${i ? '' : `<svg viewBox="0 0 420 150" aria-hidden="true">${barras}</svg>`}<span>Quero começar por aqui</span></button>`;
   }).join('');
   $('cg').innerHTML = cases.map(c => `<article${c.premio ? ' class="big"' : ''}><small>${escapa(c.setor)}</small><h3>${escapa(c.nome)}</h3><p>${escapa(c.resumo)}</p>${c.premio ? `<p class="tag">${escapa(c.premio)}</p>` : ''}<button data-case="${c.id}" aria-label="Receber o PDF do case ${escapa(c.nome)}">Receber PDF</button></article>`).join('');
@@ -81,7 +81,7 @@ function mostrarServicos() {
   const lista = servicos.filter(s => busca ? semAcento(JSON.stringify(s)).includes(busca) : s.aba === aba);
   const cartoes = lista.map(s => {
     const cor = corDaIlustracao(s.id);
-    return `<button class="card" data-servico="${s.id}" style="--c:${cor};--t:${cor === '#143e6b' ? '#fff' : '#06263f'}">${ilustracao(s.id)}<div><h3>${escapa(s.nome)}</h3><p>${escapa(s.descricao)}</p><span>${itens.some(i => i.id === s.id) ? 'No seu projeto' : 'Ver e adicionar'}</span></div></button>`;
+    return `<button class="card" data-servico="${s.id}" style="--c:${cor};--t:${cor === '#0A2036' ? '#fff' : '#0A2036'}">${ilustracao(s.id)}<div><h3>${escapa(s.nome)}</h3><p>${escapa(s.descricao)}</p><span>${itens.some(i => i.id === s.id) ? 'No seu projeto' : 'Ver e adicionar'}</span></div></button>`;
   });
   if (aba === PRONTAS && !busca) cartoes.push(`<button class="card go" data-aba="${ESPECIAIS}"><div><h3>Precisa de algo só seu?</h3><p>Conheça os Projetos Especiais e Personalizados: software sob medida para a sua empresa.</p><span>Ver projetos especiais</span></div></button>`);
   $('grid').innerHTML = cartoes.join('');
@@ -101,11 +101,11 @@ function abrirServico(id, oferta = '') {
   const atual = itens.find(i => i.id === id);
   edicao = { id, oferta: oferta || atual?.oferta || '', opcoes: structuredClone(atual?.opcoes ?? {}) };
   const perguntas = Object.entries(s.perguntas).map(([p, lista]) => `<fieldset><legend>${escapa(p)}</legend><div class="cs">${lista.map(o => `<button class="chip" data-pergunta="${escapa(p)}" data-opcao="${escapa(o)}" aria-pressed="${!!edicao.opcoes[p]?.includes(o)}">${escapa(o)}</button>`).join('')}</div></fieldset>`).join('');
-  abrir('det', `<div class="in"><div class="top">${ilustracao(id)}<div><h2>${escapa(s.nome)}</h2><p>${escapa(s.descricao)}</p><ul>${s.destaques.map(x => `<li>${escapa(x)}</li>`).join('')}</ul>${s.prova ? `<p class="case">${escapa(s.prova)}</p>` : ''}</div></div><div class="opts">${fechar}<h3 style="font-size:21px;margin-bottom:18px">${escapa(edicao.oferta || 'O que você precisa?')}</h3>${perguntas}<p class="sm" style="margin-bottom:14px">Marque quantas quiser. Se não souber, deixe em branco.</p><button class="btn" data-adicionar>${atual ? 'Atualizar no projeto' : 'Adicionar ao meu projeto'}</button></div></div>`);
+  abrir('det', `<div class="in"><div class="top">${ilustracao(id)}<div><h2>${escapa(s.nome)}</h2><p>${escapa(s.descricao)}</p><ul>${s.destaques.map(x => `<li>${escapa(x)}</li>`).join('')}</ul>${s.prova ? `<p class="case">${escapa(s.prova)}</p>` : ''}</div></div><div class="opts">${fechar}<h3>${escapa(edicao.oferta || 'O que você precisa?')}</h3>${perguntas}<p class="sm">Marque quantas quiser. Se não souber, deixe em branco.</p><button class="btn" data-adicionar>${atual ? 'Atualizar no projeto' : 'Adicionar ao meu projeto'}</button></div></div>`);
 }
 
 function abrirProjeto() {
-  const topo = `<div>${fechar}<h2 style="font-size:26px">Meu projeto</h2></div>`;
+  const topo = `<div>${fechar}<h2>Meu projeto</h2></div>`;
   if (!itens.length) {
     abrir('cart', `<div class="in">${topo}<p>Seu projeto está vazio. Escolha um serviço para começar.</p><button class="btn" data-fechar>Ver serviços</button></div>`);
     return;
@@ -117,7 +117,7 @@ function abrirProjeto() {
 }
 
 function mostrarEnviado() {
-  abrir('cart', `<div class="in"><div>${fechar}<h2 style="font-size:26px">Falta só enviar</h2></div><p>Abrimos o ${retorno.nome} com esta mensagem pronta. Toque em enviar por lá.</p><p class="msg" id="msg"></p><p>Na conversa, você informa nome, e-mail e CNPJ e marca a reunião com o especialista.</p><a class="btn wa" href="${escapa(retorno.url(mensagem()))}" target="_blank" rel="noopener">Abrir o ${retorno.nome} de novo</a><button class="btn" data-voltar>Voltar ao projeto</button><button data-limpar>Já enviei, começar outro projeto</button></div>`);
+  abrir('cart', `<div class="in"><div>${fechar}<h2>Falta só enviar</h2></div><p>Abrimos o ${retorno.nome} com esta mensagem pronta. Toque em enviar por lá.</p><p class="msg" id="msg"></p><p>Na conversa, você informa nome, e-mail e CNPJ e marca a reunião com o especialista.</p><a class="btn wa" href="${escapa(retorno.url(mensagem()))}" target="_blank" rel="noopener">Abrir o ${retorno.nome} de novo</a><button class="btn" data-voltar>Voltar ao projeto</button><button data-limpar>Já enviei, começar outro projeto</button></div>`);
   $('msg').textContent = mensagem();
 }
 
@@ -190,7 +190,7 @@ document.addEventListener('click', e => {
     aba = d.aba;
     $('q').value = '';
     mostrarServicos();
-    if (b.classList.contains('go')) $('servicos').scrollIntoView();
+    if (!b.classList.contains('chip')) $('servicos').scrollIntoView();
   } else if (d.oferta) abrirServico(ofertas[d.oferta].servico, ofertas[d.oferta].nome);
   else if (d.case) abrirCase(d.case);
   else if (d.servico) {
