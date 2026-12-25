@@ -160,11 +160,12 @@ header {
 header .w {
   display: flex;
   align-items: center;
-  gap: 40px;
+  gap: 24px;
   height: 68px;
 }
 header .btn {
   min-height: 44px;
+  white-space: nowrap;
   padding: 0 18px;
   font-size: 14px;
 }
@@ -179,17 +180,21 @@ header .btn {
 }
 nav {
   display: flex;
-  gap: 28px;
+  gap: 4px;
   margin-inline: auto;
   font-weight: 500;
   font-size: 14px;
 }
 nav a {
   text-decoration: none;
-  padding: 12px 0;
+  padding: 12px 16px;
+  border-radius: 2px;
+  transition: background 0.2s;
 }
-nav a:hover {
-  color: var(--elo);
+@media (hover: hover) {
+  nav a:hover {
+    background: var(--ciano);
+  }
 }
 
 section {
