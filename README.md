@@ -1,0 +1,30 @@
+# Loja Wconnect
+
+Loja de serviços da Wconnect. O visitante monta um projeto, sem preços, e pede a proposta no WhatsApp. É um site estático, sem etapa de compilação.
+
+| Arquivo | O que tem |
+|---|---|
+| `catalogo.js` | Serviços, ofertas, cases, prêmios e ilustrações. É o arquivo a editar quando um texto mudar |
+| `loja.js` | Funcionamento da loja, número de retorno e pedido de cases |
+| `loja.css` | Visual |
+| `vercel.json` | Cabeçalhos de segurança |
+
+## Ver no computador
+
+```
+python3 -m http.server 8000
+```
+
+## Retorno ao canal
+
+O link enviado pelo bot pode trazer `?canal=whatsapp`. Sem o parâmetro, ou com um canal que não está em `RETORNOS` (em `loja.js`), o pedido vai para o WhatsApp (11) 5028-6511. Para outro canal, acrescente uma entrada nessa lista.
+
+## Cases em PDF
+
+A loja envia e-mail, CNPJ e o código do case ao fluxo `WCONNECT_LOJA_cases`, no n8n wconnect.tech. O fluxo confere os dados, registra o pedido na tabela `loja_wconnect_pedidos_case` e manda por e-mail um link do PDF que vale 3 dias. A loja nunca recebe o link.
+
+Para incluir um case, acrescente o código em `catalogo.js` e, com o mesmo código, no nó "Validar dados" do fluxo.
+
+## Fonte
+
+Plus Jakarta Sans, sob a licença em `fontes/LICENSE-PlusJakartaSans.txt`.
