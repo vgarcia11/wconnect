@@ -1,10 +1,10 @@
 # Loja Wconnect
 
-Loja de serviços da Wconnect. O visitante monta um projeto, sem preços, e pede a proposta no WhatsApp. É um site estático, sem etapa de compilação.
+Loja de serviços da Wconnect. O visitante escolhe produtos e soluções sob medida, sem preços, e pede a proposta no WhatsApp. É um site estático, sem etapa de compilação.
 
 | Arquivo | O que tem |
 |---|---|
-| `catalogo.js` | Serviços, ofertas, cases, prêmios e ilustrações. É o arquivo a editar quando um texto mudar |
+| `catalogo.js` | Produtos, soluções, cases, prêmios e ilustrações. É o arquivo a editar quando um texto mudar |
 | `loja.js` | Funcionamento da loja, número de retorno e pedido de cases |
 | `loja.css` | Visual |
 | `vercel.json` | Cabeçalhos de segurança |
@@ -18,6 +18,10 @@ python3 -m http.server 8000
 ## Retorno ao canal
 
 O link enviado pelo bot pode trazer `?canal=whatsapp`. Sem o parâmetro, ou com um canal que não está em `RETORNOS` (em `loja.js`), o pedido vai para o WhatsApp (11) 5028-6511. Para outro canal, acrescente uma entrada nessa lista.
+
+## Link direto para um produto
+
+`#wai`, `#apolo`, `#credify`, `#wtrust` e `#solucoes` abrem a loja no ponto certo. Exemplo: `/?canal=whatsapp#apolo`.
 
 ## Cases em PDF
 

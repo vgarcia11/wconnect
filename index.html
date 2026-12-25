@@ -3,20 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Loja Wconnect | Monte seu projeto de IA e software</title>
+    <title>Loja Wconnect | Produtos de IA e software sob medida</title>
     <meta
       name="description"
-      content="Escolha soluções de IA e software sob medida, conte o que sua empresa precisa e receba uma proposta feita por um especialista da Wconnect."
+      content="WAI Atendimento, APOLO S&amp;OP, Wconnect Credify, wTrust e desenvolvimento sob medida. Escolha, marque o que precisa e peça a proposta no WhatsApp."
     />
     <meta name="theme-color" content="#EDF1F4" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:site_name" content="Wconnect" />
-    <meta property="og:title" content="Loja Wconnect | Monte seu projeto de IA e software" />
-    <meta
-      property="og:description"
-      content="Escolha as soluções, conte o que sua empresa precisa e receba uma proposta feita por um especialista."
-    />
+    <meta property="og:title" content="Loja Wconnect | Produtos de IA e software sob medida" />
+    <meta property="og:description" content="Escolha o produto, marque o que precisa e peça a proposta no WhatsApp." />
     <link rel="icon" href="imagens/icone.svg" type="image/svg+xml" />
     <link rel="preload" href="fontes/montserrat-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="loja.css" />
@@ -28,92 +25,63 @@
         <a class="logo" href="#top" aria-label="Wconnect, início"
           ><img src="imagens/logo-wconnect.webp" width="373" height="69" alt="Wconnect"
         /></a>
-        <nav>
-          <a href="#ofertas">Ofertas</a><a href="#servicos" data-nav="0">Soluções</a><a href="#servicos" data-nav="1">Projetos Especiais</a
-          ><a href="#cases">Cases</a><a href="#premios">Prêmios</a>
-        </nav>
-        <button class="btn" id="open">Meu projeto <b id="n">0</b></button>
+        <nav><a href="#produtos">Produtos</a><a href="#solucoes">Soluções</a><a href="#cases">Cases</a></nav>
+        <button class="btn" id="abrir-pedido">Meu pedido <b id="n">0</b></button>
       </div>
     </header>
     <main id="top">
-      <div class="hero">
-        <div class="w">
-          <div class="chamada">
-            <h1>Monte seu <br />projeto de IA <br /><em>e software</em></h1>
-            <p>Escolha as soluções, conte o que sua empresa precisa e receba uma proposta feita por um especialista.</p>
-            <a class="btn" href="#servicos">Ver serviços</a>
-          </div>
-          <div class="sala">
-            <img src="imagens/sala.svg" width="860" height="700" alt="" />
-            <button class="pino" data-servico="so" style="left: 19%; top: 22%">APOLO</button>
-            <button class="pino" data-servico="at" style="left: 44.2%; top: 15.5%">WAI Atendimento</button>
-            <button class="pino" data-servico="cr" style="left: 76%; top: 25%">Wconnect Credify</button>
-            <button class="pino" data-servico="wt" style="left: 42%; top: 80.5%">wTrust</button>
-            <button class="pino" data-aba="Projetos Especiais e Personalizados" style="left: 31.5%; top: 49%">Sob medida</button>
-          </div>
+      <div class="abertura w">
+        <div>
+          <h1>Qual solução interessa à sua empresa?</h1>
+          <p>Escolha, marque o que precisa e peça a proposta no WhatsApp. Um especialista responde.</p>
         </div>
+        <ol id="menu"></ol>
       </div>
-      <section id="ofertas">
+      <section id="produtos">
         <div class="w">
-          <p class="rotulo"><b>01</b> Ofertas</p>
-          <h2>Comece por um passo pequeno</h2>
-          <p class="lead">Entradas com início e fim claros, para testar antes de escalar.</p>
-          <div class="of" id="of"></div>
+          <h2>Nossos produtos</h2>
+          <p class="lead">Prontos para usar e ajustados às regras do seu negócio.</p>
+          <div id="lista-produtos"></div>
         </div>
       </section>
-      <section id="servicos">
+      <section id="solucoes">
         <div class="w">
-          <p class="rotulo"><b>02</b> Serviços</p>
-          <h2 id="st"></h2>
-          <p class="lead" id="sl"></p>
-          <div class="tools">
-            <div id="fil" style="display: contents"></div>
-            <input id="q" type="search" placeholder="Buscar serviço" aria-label="Buscar serviço" />
-          </div>
-          <div class="grid" id="grid"></div>
-          <p id="vz" hidden>Nenhum serviço encontrado. Tente outra palavra.</p>
-        </div>
-      </section>
-      <section id="cases">
-        <div class="w">
-          <p class="rotulo"><b>03</b> Cases</p>
-          <h2>Cases para baixar</h2>
-          <p class="lead">
-            Projetos da Wconnect e de parceiros. Informe seu e-mail e o CNPJ da empresa, e o PDF chega na sua caixa de entrada.
-          </p>
-          <div class="cg" id="cg"></div>
-        </div>
-      </section>
-      <section id="premios">
-        <div class="w">
-          <p class="rotulo"><b>04</b> Prêmios</p>
-          <h2>Inovação premiada, desde 2017</h2>
-          <p class="lead">Prêmios e programas de inovação que reconheceram o nosso trabalho.</p>
-          <ul id="pg"></ul>
+          <h2>Desenvolvimento sob medida</h2>
+          <p class="lead">Quando nenhum produto pronto resolve, construímos a solução com você, da primeira conversa ao suporte.</p>
+          <ul id="lista-solucoes"></ul>
         </div>
       </section>
       <section id="como">
         <div class="w">
-          <p class="rotulo"><b>05</b> Como funciona</p>
-          <h2>Do interesse à proposta</h2>
+          <h2>Como pedir</h2>
           <ol>
             <li>
               <h3>Escolha</h3>
-              <p>Adicione uma ou mais soluções ao seu projeto.</p>
+              <p>Toque em "Quero este" no que interessa.</p>
             </li>
             <li>
-              <h3>Conte o contexto</h3>
-              <p>Marque canais, volumes e sistemas que você já usa.</p>
+              <h3>Marque</h3>
+              <p>Responda duas ou três perguntas rápidas.</p>
             </li>
             <li>
-              <h3>Envie no WhatsApp</h3>
-              <p>Seu pedido segue pronto, sem formulário longo.</p>
-            </li>
-            <li>
-              <h3>Fale com o especialista</h3>
-              <p>Reunião marcada na própria conversa e proposta em seguida.</p>
+              <h3>Envie</h3>
+              <p>O pedido abre pronto no WhatsApp, e você marca a conversa com o especialista.</p>
             </li>
           </ol>
+          <p class="lead">O valor vem na proposta, depois de entendermos o seu caso.</p>
+        </div>
+      </section>
+      <section id="cases">
+        <div class="w">
+          <h2>Cases</h2>
+          <p class="lead">Informe seu e-mail e o CNPJ da empresa, e o PDF chega na sua caixa de entrada.</p>
+          <ul id="lista-cases"></ul>
+        </div>
+      </section>
+      <section id="premios">
+        <div class="w">
+          <h2>Prêmios e reconhecimentos</h2>
+          <ul id="lista-premios"></ul>
         </div>
       </section>
     </main>
@@ -125,9 +93,8 @@
         ><a href="https://wconnect.com.br/politica-de-privacidade">Política de privacidade</a>
       </div>
     </footer>
-    <dialog id="det" aria-label="Detalhe do serviço"></dialog>
     <dialog id="caso" aria-label="Receber case em PDF"></dialog>
-    <dialog id="cart" aria-label="Meu projeto"></dialog>
-    <noscript><p class="w">Ative o JavaScript para montar seu projeto, ou fale com a gente em contato@wconnect.com.br.</p></noscript>
+    <dialog id="pedido" aria-label="Seu pedido"></dialog>
+    <noscript><p class="w">Ative o JavaScript para fazer seu pedido, ou fale com a gente em contato@wconnect.com.br.</p></noscript>
   </body>
 </html>

@@ -1,33 +1,40 @@
-import { PRONTAS, ESPECIAIS, servicos, ofertas, cases, premios, ilustracao, corDaIlustracao } from './catalogo.js';
+import { produtos, solucoes, cases, premios, ilustracao } from './catalogo.js';
 
 // Retorno ao canal que abriu a loja. O link do bot traz ?canal=nome; sem ele, ou com um nome fora da lista, vale o padrão.
 // Só entram aqui endereços da Wconnect, para que ninguém desvie um pedido trocando o link.
 const RETORNOS = {
-  whatsapp: { nome: 'WhatsApp', url: texto => `https://wa.me/551150286511?text=${encodeURIComponent(texto)}` }
+  whatsapp: { nome: 'WhatsApp', url: texto => `https://wa.me/551150286511?text=${encodeURIComponent(texto)}` },
 };
 const CASES_URL = 'https://webhook.wconnect.tech/webhook/loja-wconnect-case';
 const PRIVACIDADE = 'https://wconnect.com.br/politica-de-privacidade';
-const CHAVE = 'loja-wconnect-projeto';
+const CHAVE = 'loja-wconnect-pedido';
 
-const pedido = new URLSearchParams(location.search).get('canal');
-const canal = Object.hasOwn(RETORNOS, pedido ?? '') ? pedido : 'whatsapp';
+const canalDoLink = new URLSearchParams(location.search).get('canal');
+const canal = Object.hasOwn(RETORNOS, canalDoLink ?? '') ? canalDoLink : 'whatsapp';
 const retorno = RETORNOS[canal];
 
 const $ = id => document.getElementById(id);
 const escapa = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const semAcento = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const servico = id => servicos.find(s => s.id === id);
+const itemDoCatalogo = id => [...produtos, ...solucoes].find(p => p.id === id);
 const fechar = '<button class="x" data-fechar aria-label="Fechar">×</button>';
+const seta =
+  '<svg class="seta" viewBox="0 0 24 12" aria-hidden="true"><path d="M1 6h21m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const COMO = 'Como quer começar';
 
-let aba = PRONTAS;
-let itens = []; // {id, oferta, opcoes:{pergunta:[respostas]}}
+let itens = []; // {id, opcoes:{pergunta:[respostas]}}
 let objetivo = '';
-let edicao = null;
 const contato = { email: '', cnpj: '' };
 
-// O projeto fica guardado no navegador, para a pessoa não perder o que montou.
+// Quem tem uma oferta de entrada ganha a pergunta "Como quer começar".
+const perguntasDe = p => (p.inicio ? { ...p.perguntas, [COMO]: [p.inicio, 'Já quero a proposta'] } : p.perguntas);
+
+// O pedido fica guardado no navegador, para a pessoa não perder o que marcou.
 function guardar() {
-  try { localStorage.setItem(CHAVE, JSON.stringify({ itens, objetivo })); } catch { /* navegação privada */ }
+  try {
+    localStorage.setItem(CHAVE, JSON.stringify({ itens, objetivo }));
+  } catch {
+    /* navegação privada */
+  }
 }
 function recuperar() {
   try {
@@ -35,57 +42,85 @@ function recuperar() {
     if (!Array.isArray(salvo?.itens)) return;
     // Descarta o que não existe mais no catálogo.
     itens = salvo.itens.flatMap(i => {
-      const s = servico(i?.id);
-      if (!s) return [];
+      const p = itemDoCatalogo(i?.id);
+      if (!p) return [];
       const opcoes = {};
-      for (const [pergunta, lista] of Object.entries(s.perguntas)) {
+      for (const [pergunta, lista] of Object.entries(perguntasDe(p))) {
         const validas = lista.filter(o => i.opcoes?.[pergunta]?.includes?.(o));
         if (validas.length) opcoes[pergunta] = validas;
       }
-      return [{ id: s.id, oferta: ofertas.some(o => o.nome === i.oferta) ? i.oferta : '', opcoes }];
+      return [{ id: p.id, opcoes }];
     });
     objetivo = typeof salvo.objetivo === 'string' ? salvo.objetivo.slice(0, 600) : '';
-  } catch { /* conteúdo antigo ou inválido: começa vazio */ }
+  } catch {
+    /* conteúdo antigo ou inválido: começa vazio */
+  }
 }
 
-const nomeDoItem = i => i.oferta || servico(i.id).nome;
-const resumo = i => Object.entries(i.opcoes).filter(([, r]) => r.length).map(([p, r]) => `${p}: ${r.join(', ')}`).join(' · ');
+const resumo = i =>
+  Object.entries(i.opcoes)
+    .filter(([, r]) => r.length)
+    .map(([p, r]) => `${p}: ${r.join(', ')}`)
+    .join(' · ');
 
 function mensagem() {
   const linhas = itens.map(i => {
-    const planejamento = i.id === 'so' ? ' (Planejamento de Compras, Vendas e Operação)' : '';
-    return `• ${nomeDoItem(i)}${planejamento}${resumo(i) ? `\n   ${resumo(i)}` : ''}`;
+    const p = itemDoCatalogo(i.id);
+    return `• ${p.naMensagem || p.nome}${resumo(i) ? `\n   ${resumo(i)}` : ''}`;
   });
   const alvo = objetivo.trim() ? `\n\nObjetivo: ${objetivo.trim()}` : '';
-  return `Olá! Montei meu projeto na loja da Wconnect.\n\n${linhas.join('\n')}${alvo}\n\nQuero receber uma proposta.`;
+  return `Olá! Vim pela loja da Wconnect e quero uma proposta.\n\n${linhas.join('\n')}${alvo}`;
 }
 
-function mostrarFixos() {
-  $('of').innerHTML = ofertas.map((o, i) => {
-    const barras = [50, 74, 62, 96, 84, 112, 134].map((h, j) => `<rect x="${j * 60}" y="${150 - h}" width="44" height="${h}" rx="2" fill="${j > 4 ? '#0B9BE2' : '#1B3A5C'}"/>`).join('');
-    return `<button data-oferta="${i}"><span><h3>${escapa(o.nome)}</h3><p>${escapa(o.descricao)}</p></span>${i ? '' : `<svg viewBox="0 0 420 150" aria-hidden="true">${barras}</svg>`}<span>Quero começar por aqui</span></button>`;
-  }).join('');
-  $('cg').innerHTML = cases.map(c => `<article${c.premio ? ' class="big"' : ''}><small>${escapa(c.setor)}</small><h3>${escapa(c.nome)}</h3><p>${escapa(c.resumo)}</p>${c.premio ? `<p class="tag">${escapa(c.premio)}</p>` : ''}<button data-case="${c.id}" aria-label="Receber o PDF do case ${escapa(c.nome)}">Receber PDF</button></article>`).join('');
-  $('pg').innerHTML = premios.map(p => `<li><b>${p.ano}</b><span>${escapa(p.nome)}${p.projeto ? `<small>${escapa(p.projeto)}</small>` : ''}</span></li>`).join('');
+const botaoQuero = p => {
+  const tem = itens.some(i => i.id === p.id);
+  return `<button class="btn${tem ? ' tem' : ''}" data-quero="${p.id}" aria-label="${tem ? 'Ver no pedido' : 'Quero'}: ${escapa(p.nome)}">${tem ? 'No seu pedido' : 'Quero este'}</button>`;
+};
+
+function mostrarPagina() {
+  $('menu').innerHTML =
+    produtos
+      .map(
+        (p, i) => `<li><a href="#${p.id}"><b>${i + 1}</b><span><strong>${escapa(p.nome)}</strong>${escapa(p.menu)}</span>${seta}</a></li>`,
+      )
+      .join('') +
+    `<li><a href="#solucoes"><b>${produtos.length + 1}</b><span><strong>Desenvolvimento sob medida</strong>Plataformas e aplicativos para empresas.</span>${seta}</a></li>`;
+
+  $('lista-produtos').innerHTML = produtos
+    .map(
+      (p, i) => `<article class="produto" id="${p.id}">
+        <div class="apresenta"><h3><b>${i + 1}</b> ${escapa(p.nome)}</h3><p>${escapa(p.descricao)}</p>${ilustracao(p.id)}</div>
+        <dl>
+          <div><dt>O que faz</dt><dd><ul>${p.faz.map(f => `<li>${escapa(f)}</li>`).join('')}</ul></dd></div>
+          <div><dt>Para quem é</dt><dd>${escapa(p.paraQuem)}</dd></div>
+          <div><dt>Como começar</dt><dd>${p.inicio ? `<strong>${escapa(p.inicio)}.</strong> ${escapa(p.inicioTexto)}` : 'Uma conversa com o especialista, para entender o seu produto.'}</dd></div>
+          ${p.prova ? `<div><dt>Quem usa</dt><dd>${escapa(p.prova)}${p.caso ? ` <button class="elo" data-case="${p.caso}">Receber o case em PDF</button>` : ''}</dd></div>` : ''}
+          <div class="acao" data-botao="${p.id}"></div>
+        </dl>
+      </article>`,
+    )
+    .join('');
+
+  $('lista-solucoes').innerHTML = solucoes
+    .map(
+      s =>
+        `<li>${ilustracao(s.id)}<div><h3>${escapa(s.nome)}</h3><p>${escapa(s.descricao)}</p>${s.inicio ? `<p class="inicio"><strong>Comece por: ${escapa(s.inicio)}.</strong> ${escapa(s.inicioTexto)}</p>` : ''}<div data-botao="${s.id}"></div></div></li>`,
+    )
+    .join('');
+
+  $('lista-cases').innerHTML = cases
+    .map(
+      c =>
+        `<li><div><h3>${escapa(c.nome)}</h3><p>${escapa(c.resumo)}</p></div><button class="elo" data-case="${c.id}" aria-label="Receber o PDF do case ${escapa(c.nome)}">Receber PDF</button></li>`,
+    )
+    .join('');
+  $('lista-premios').innerHTML = premios
+    .map(p => `<li><b>${p.ano}</b> ${escapa(p.nome)}${p.projeto ? ` (${escapa(p.projeto)})` : ''}</li>`)
+    .join('');
 }
 
-function mostrarServicos() {
-  const busca = semAcento($('q').value.trim());
-  const especiais = aba === ESPECIAIS && !busca;
-  $('fil').innerHTML = [PRONTAS, ESPECIAIS].map(a => `<button class="chip" data-aba="${a}" aria-pressed="${a === aba}">${a}</button>`).join('');
-  $('servicos').classList.toggle('esp', especiais);
-  $('st').textContent = busca ? 'Resultado da busca' : especiais ? ESPECIAIS : 'Soluções prontas para operar';
-  $('sl').textContent = especiais
-    ? 'Software sob medida, desenhado para a sua empresa e feito com você, da primeira conversa ao suporte.'
-    : 'Plataformas da Wconnect que se ajustam às regras do seu negócio. O valor vem na proposta, depois de entendermos o seu caso.';
-  const lista = servicos.filter(s => busca ? semAcento(JSON.stringify(s)).includes(busca) : s.aba === aba);
-  const cartoes = lista.map(s => {
-    const cor = corDaIlustracao(s.id);
-    return `<button class="card" data-servico="${s.id}" style="--c:${cor};--t:${cor === '#0A2036' ? '#fff' : '#0A2036'}">${ilustracao(s.id)}<div><h3>${escapa(s.nome)}</h3><p>${escapa(s.descricao)}</p><span>${itens.some(i => i.id === s.id) ? 'No seu projeto' : 'Ver e adicionar'}</span></div></button>`;
-  });
-  if (aba === PRONTAS && !busca) cartoes.push(`<button class="card go" data-aba="${ESPECIAIS}"><div><h3>Precisa de algo só seu?</h3><p>Conheça os Projetos Especiais e Personalizados: software sob medida para a sua empresa.</p><span>Ver projetos especiais</span></div></button>`);
-  $('grid').innerHTML = cartoes.join('');
-  $('vz').hidden = lista.length > 0;
+function mostrarBotoes() {
+  for (const lugar of document.querySelectorAll('[data-botao]')) lugar.innerHTML = botaoQuero(itemDoCatalogo(lugar.dataset.botao));
   $('n').textContent = itens.length;
 }
 
@@ -96,41 +131,65 @@ function abrir(dialogo, html) {
   d.scrollTop = 0;
 }
 
-function abrirServico(id, oferta = '') {
-  const s = servico(id);
-  const atual = itens.find(i => i.id === id);
-  edicao = { id, oferta: oferta || atual?.oferta || '', opcoes: structuredClone(atual?.opcoes ?? {}) };
-  const perguntas = Object.entries(s.perguntas).map(([p, lista]) => `<fieldset><legend>${escapa(p)}</legend><div class="cs">${lista.map(o => `<button class="chip" data-pergunta="${escapa(p)}" data-opcao="${escapa(o)}" aria-pressed="${!!edicao.opcoes[p]?.includes(o)}">${escapa(o)}</button>`).join('')}</div></fieldset>`).join('');
-  abrir('det', `<div class="in"><div class="top">${ilustracao(id)}<div><h2>${escapa(s.nome)}</h2><p>${escapa(s.descricao)}</p><ul>${s.destaques.map(x => `<li>${escapa(x)}</li>`).join('')}</ul>${s.prova ? `<p class="case">${escapa(s.prova)}</p>` : ''}</div></div><div class="opts">${fechar}<h3>${escapa(edicao.oferta || 'O que você precisa?')}</h3>${perguntas}<p class="sm">Marque quantas quiser. Se não souber, deixe em branco.</p><button class="btn" data-adicionar>${atual ? 'Atualizar no projeto' : 'Adicionar ao meu projeto'}</button></div></div>`);
-}
-
-function abrirProjeto() {
-  const topo = `<div>${fechar}<h2>Meu projeto</h2></div>`;
+// O pedido é uma tela só: o que a pessoa escolheu, as perguntas de cada item e o envio.
+function abrirPedido(aberto = itens.at(-1)?.id) {
+  const topo = `<div>${fechar}<h2>Seu pedido</h2></div>`;
   if (!itens.length) {
-    abrir('cart', `<div class="in">${topo}<p>Seu projeto está vazio. Escolha um serviço para começar.</p><button class="btn" data-fechar>Ver serviços</button></div>`);
+    abrir(
+      'pedido',
+      `<div class="in">${topo}<p>Seu pedido está vazio. Escolha um produto ou uma solução para começar.</p><button class="btn" data-fechar>Ver produtos</button></div>`,
+    );
     return;
   }
-  const lista = itens.map(i => `<div class="it">${ilustracao(i.id)}<div><b>${escapa(nomeDoItem(i))}</b><p>${escapa(resumo(i) || 'Detalhes a definir na conversa')}</p><button data-servico="${i.id}">Editar</button> &nbsp; <button data-remover="${i.id}">Remover</button></div></div>`).join('');
-  abrir('cart', `<div class="in">${topo}${lista}<label>Qual resultado você espera?<textarea id="obj" rows="3" maxlength="600" placeholder="Ex.: reduzir a falta de produtos nas lojas"></textarea></label><p class="sm">Valor e prazo vêm na proposta, depois da conversa com o especialista.</p><a class="btn wa" id="enviar" target="_blank" rel="noopener">Solicitar proposta no ${retorno.nome}</a></div>`);
+  const lista = itens
+    .map(i => {
+      const p = itemDoCatalogo(i.id);
+      const perguntas = Object.entries(perguntasDe(p))
+        .map(
+          ([q, opcoes]) =>
+            `<fieldset><legend>${escapa(q)}</legend><div class="cs">${opcoes.map(o => `<button class="chip" data-item="${p.id}" data-pergunta="${escapa(q)}" data-opcao="${escapa(o)}" aria-pressed="${!!i.opcoes[q]?.includes(o)}">${escapa(o)}</button>`).join('')}</div></fieldset>`,
+        )
+        .join('');
+      return `<details name="itens" ${p.id === aberto ? 'open' : ''}><summary>${escapa(p.nome)}</summary>${perguntas}<button class="elo" data-remover="${p.id}">Remover ${escapa(p.nome)}</button></details>`;
+    })
+    .join('');
+  abrir(
+    'pedido',
+    `<div class="in">${topo}<p>Marque o que souber. O resto você combina com o especialista.</p><div>${lista}</div><label>O que você quer melhorar? <span class="sm">Opcional</span><textarea id="obj" rows="2" maxlength="600" placeholder="Ex.: reduzir a falta de produtos nas lojas"></textarea></label><div class="fim"><a class="btn wa" id="enviar" target="_blank" rel="noopener">Pedir proposta no ${retorno.nome}</a><button class="btn claro" data-fechar>Escolher mais</button></div></div>`,
+  );
   $('obj').value = objetivo;
   $('enviar').href = retorno.url(mensagem());
 }
 
 function mostrarEnviado() {
-  abrir('cart', `<div class="in"><div>${fechar}<h2>Falta só enviar</h2></div><p>Abrimos o ${retorno.nome} com esta mensagem pronta. Toque em enviar por lá.</p><p class="msg" id="msg"></p><p>Na conversa, você informa nome, e-mail e CNPJ e marca a reunião com o especialista.</p><a class="btn wa" href="${escapa(retorno.url(mensagem()))}" target="_blank" rel="noopener">Abrir o ${retorno.nome} de novo</a><button class="btn" data-voltar>Voltar ao projeto</button><button data-limpar>Já enviei, começar outro projeto</button></div>`);
+  abrir(
+    'pedido',
+    `<div class="in"><div>${fechar}<h2>Falta só enviar</h2></div><p>Abrimos o ${retorno.nome} com esta mensagem pronta. Toque em enviar por lá.</p><p class="msg" id="msg"></p><p>Na conversa, você informa nome, e-mail e CNPJ e marca a reunião com o especialista.</p><div class="fim"><a class="btn wa" href="${escapa(retorno.url(mensagem()))}" target="_blank" rel="noopener">Abrir o ${retorno.nome} de novo</a><button class="btn claro" data-voltar>Voltar ao pedido</button><button class="elo" data-limpar>Já enviei, fazer outro pedido</button></div></div>`,
+  );
   $('msg').textContent = mensagem();
 }
 
 // Cases: a loja envia só o código do case. O link do PDF vai por e-mail e nunca passa por aqui.
-const limparCnpj = v => v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14);
+const limparCnpj = v =>
+  v
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 14);
 function mascaraCnpj(v) {
   const c = limparCnpj(v);
-  return [c.slice(0, 2), c.slice(2, 5), c.slice(5, 8)].filter(Boolean).join('.') + (c.length > 8 ? `/${c.slice(8, 12)}` : '') + (c.length > 12 ? `-${c.slice(12)}` : '');
+  return (
+    [c.slice(0, 2), c.slice(2, 5), c.slice(5, 8)].filter(Boolean).join('.') +
+    (c.length > 8 ? `/${c.slice(8, 12)}` : '') +
+    (c.length > 12 ? `-${c.slice(12)}` : '')
+  );
 }
 
 function abrirCase(id) {
   const c = cases.find(x => x.id === id);
-  abrir('caso', `<form class="in" novalidate data-id="${c.id}"><div>${fechar}<h2>Case ${escapa(c.nome)}</h2></div><p>Enviamos o link do PDF para o seu e-mail profissional. Ele vale por 3 dias.</p><label>E-mail profissional<input class="campo" id="email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="200" required aria-describedby="erro" placeholder="nome@empresa.com.br"></label><label>CNPJ da empresa<input class="campo" id="cnpj" name="cnpj" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" required aria-describedby="erro" placeholder="00.000.000/0000-00"></label><div class="isca" aria-hidden="true"><label>Não preencha<input name="site" tabindex="-1" autocomplete="off"></label></div><p class="erro" id="erro" role="alert"></p><button class="btn" type="submit">Receber PDF por e-mail</button><p class="sm">Usamos seus dados para enviar o case e falar com você sobre ele. Veja a <a href="${PRIVACIDADE}" target="_blank" rel="noopener">política de privacidade</a>.</p></form>`);
+  abrir(
+    'caso',
+    `<form class="in" novalidate data-id="${c.id}"><div>${fechar}<h2>Case ${escapa(c.nome)}</h2></div><p>Enviamos o link do PDF para o seu e-mail profissional. Ele vale por 3 dias.</p><label>E-mail profissional<input class="campo" id="email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="200" required aria-describedby="erro" placeholder="nome@empresa.com.br"></label><label>CNPJ da empresa<input class="campo" id="cnpj" name="cnpj" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" required aria-describedby="erro" placeholder="00.000.000/0000-00"></label><div class="isca" aria-hidden="true"><label>Não preencha<input name="site" tabindex="-1" autocomplete="off"></label></div><p class="erro" id="erro" role="alert"></p><button class="btn" type="submit">Receber PDF por e-mail</button><p class="sm">Usamos seus dados para enviar o case e falar com você sobre ele. Veja a <a href="${PRIVACIDADE}" target="_blank" rel="noopener">política de privacidade</a>.</p></form>`,
+  );
   $('email').value = contato.email;
   $('cnpj').value = contato.cnpj;
   $('email').focus();
@@ -154,9 +213,16 @@ async function pedirCase(form) {
   botao.textContent = 'Enviando…';
   let resposta = null;
   try {
-    const r = await fetch(CASES_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ case: form.dataset.id, email, cnpj, canal: pedido ? canal : 'direto', site: form.elements.site.value }), signal: AbortSignal.timeout(45000) });
+    const r = await fetch(CASES_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ case: form.dataset.id, email, cnpj, canal: canalDoLink ? canal : 'direto', site: form.elements.site.value }),
+      signal: AbortSignal.timeout(45000),
+    });
     resposta = await r.json();
-  } catch { /* sem conexão, demora ou resposta inválida */ }
+  } catch {
+    /* sem conexão, demora ou resposta inválida */
+  }
   if (!form.isConnected) return; // a pessoa abriu outro case enquanto este era enviado
   if (resposta?.ok === true) {
     form.innerHTML = `<div>${fechar}<h2>PDF a caminho</h2></div><p role="status">Enviamos o link para <b>${escapa(email)}</b>. Se não chegar em alguns minutos, olhe a caixa de spam.</p><p class="sm">O endereço está errado? Corrija e peça de novo.</p><button class="btn" type="button" data-fechar>Ver outros cases</button><button type="button" data-case="${form.dataset.id}">Corrigir o e-mail</button>`;
@@ -170,61 +236,45 @@ async function pedirCase(form) {
 
 function mudou() {
   guardar();
-  mostrarServicos();
+  mostrarBotoes();
 }
 
 document.addEventListener('click', e => {
   if (e.target.tagName === 'DIALOG') return e.target.close();
-  const link = e.target.closest('a');
-  if (link?.dataset.nav) {
-    aba = link.dataset.nav === '1' ? ESPECIAIS : PRONTAS;
-    $('q').value = '';
-    return mostrarServicos();
-  }
-  if (link?.id === 'enviar') return void setTimeout(mostrarEnviado); // depois que o navegador abrir o link
+  if (e.target.closest('a')?.id === 'enviar') return void setTimeout(mostrarEnviado); // depois que o navegador abrir o link
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
   if ('fechar' in d) b.closest('dialog').close();
-  else if (d.aba) {
-    aba = d.aba;
-    $('q').value = '';
-    mostrarServicos();
-    if (!b.classList.contains('chip')) $('servicos').scrollIntoView();
-  } else if (d.oferta) abrirServico(ofertas[d.oferta].servico, ofertas[d.oferta].nome);
   else if (d.case) abrirCase(d.case);
-  else if (d.servico) {
-    $('cart').close();
-    abrirServico(d.servico);
+  else if (d.quero) {
+    if (!itens.some(i => i.id === d.quero)) itens.push({ id: d.quero, opcoes: {} });
+    mudou();
+    abrirPedido(d.quero);
   } else if (d.opcao) {
-    const marcadas = (edicao.opcoes[d.pergunta] ??= []);
+    const { opcoes } = itens.find(i => i.id === d.item);
+    const marcadas = (opcoes[d.pergunta] ??= []);
     const i = marcadas.indexOf(d.opcao);
     if (i < 0) marcadas.push(d.opcao);
     else marcadas.splice(i, 1);
     b.setAttribute('aria-pressed', i < 0);
+    $('enviar').href = retorno.url(mensagem());
+    guardar();
   } else if (d.remover) {
     itens = itens.filter(i => i.id !== d.remover);
     mudou();
-    abrirProjeto();
-  } else if ('adicionar' in d) {
-    const i = itens.findIndex(x => x.id === edicao.id);
-    if (i < 0) itens.push(edicao);
-    else itens[i] = edicao;
-    $('det').close();
-    mudou();
-    abrirProjeto();
-  } else if (b.id === 'open' || 'voltar' in d) abrirProjeto();
+    abrirPedido();
+  } else if (b.id === 'abrir-pedido' || 'voltar' in d) abrirPedido();
   else if ('limpar' in d) {
     itens = [];
     objetivo = '';
     mudou();
-    $('cart').close();
+    $('pedido').close();
   }
 });
 
 document.addEventListener('input', e => {
-  if (e.target.id === 'q') mostrarServicos();
-  else if (e.target.id === 'obj') {
+  if (e.target.id === 'obj') {
     objetivo = e.target.value;
     $('enviar').href = retorno.url(mensagem());
     guardar();
@@ -237,5 +287,7 @@ document.addEventListener('submit', e => {
 });
 
 recuperar();
-mostrarFixos();
-mostrarServicos();
+mostrarPagina();
+mostrarBotoes();
+// O link pode apontar direto para um produto, como /#apolo. A lista só existe agora, então a rolagem é feita aqui.
+if (location.hash.length > 1) $(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: 'instant' });
