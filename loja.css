@@ -588,6 +588,14 @@ dialog h2 {
 #pedido .fim .elo {
   text-align: center;
 }
+label .sm {
+  display: block;
+  margin-top: 6px;
+  font-weight: 400;
+}
+label .sm:empty {
+  display: none;
+}
 details {
   border-top: 1px solid var(--tinta);
 }

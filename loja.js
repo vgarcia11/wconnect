@@ -20,23 +20,37 @@ const fechar = '<button class="x" data-fechar aria-label="Fechar">×</button>';
 const seta =
   '<svg class="seta" viewBox="0 0 24 12" aria-hidden="true"><path d="M1 6h21m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const COMO = 'Como quer começar';
+const DADOS = [
+  ['nome', 'Nome completo'],
+  ['email', 'E-mail'],
+  ['cnpj', 'CNPJ'],
+];
+const EMAIL_PESSOAL = /@(gmail|hotmail|outlook|live|yahoo|icloud|msn|uol|bol|terra|ig|proton|protonmail)\./i;
 
 let itens = []; // {id, opcoes:{pergunta:[respostas]}}
 let objetivo = '';
-const contato = { email: '', cnpj: '' };
+const contato = { nome: '', email: '', cnpj: '' }; // vale para a proposta e para os cases
 
 // Quem tem uma oferta de entrada ganha a pergunta "Como quer começar".
 const perguntasDe = p => (p.inicio ? { ...p.perguntas, [COMO]: [p.inicio, 'Já quero a proposta'] } : p.perguntas);
 
 // O pedido fica guardado no navegador, para a pessoa não perder o que marcou.
+// Os dados de contato somem quando a aba é fechada.
 function guardar() {
   try {
+    sessionStorage.setItem(CHAVE, JSON.stringify(contato));
     localStorage.setItem(CHAVE, JSON.stringify({ itens, objetivo }));
   } catch {
     /* navegação privada */
   }
 }
 function recuperar() {
+  try {
+    const salvo = JSON.parse(sessionStorage.getItem(CHAVE)) ?? {};
+    for (const campo in contato) if (typeof salvo[campo] === 'string') contato[campo] = salvo[campo].slice(0, 200);
+  } catch {
+    /* navegação privada */
+  }
   try {
     const salvo = JSON.parse(localStorage.getItem(CHAVE));
     if (!Array.isArray(salvo?.itens)) return;
@@ -69,7 +83,10 @@ function mensagem() {
     return `• ${p.naMensagem || p.nome}${resumo(i) ? `\n   ${resumo(i)}` : ''}`;
   });
   const alvo = objetivo.trim() ? `\n\nObjetivo: ${objetivo.trim()}` : '';
-  return `Olá! Vim pela loja da Wconnect e quero uma proposta.\n\n${linhas.join('\n')}${alvo}`;
+  // Só o que foi preenchido entra na mensagem. O que faltar, o bot pergunta na conversa.
+  const dados = DADOS.filter(([campo]) => contato[campo]).map(([campo, rotulo]) => `${rotulo}: ${contato[campo]}`);
+  // O bot reconhece a primeira frase: não mude sem ajustar os prompts dele.
+  return `Olá! Vim pela loja da Wconnect e quero uma proposta.\n\n${linhas.join('\n')}${alvo}${dados.length ? `\n\nMeus dados\n${dados.join('\n')}` : ''}`;
 }
 
 const botaoQuero = p => {
@@ -155,16 +172,55 @@ function abrirPedido(aberto = itens.at(-1)?.id) {
     .join('');
   abrir(
     'pedido',
-    `<div class="in">${topo}<p>Marque o que souber. O resto você combina com o especialista.</p><div>${lista}</div><label>O que você quer melhorar? <span class="sm">Opcional</span><textarea id="obj" rows="2" maxlength="600" placeholder="Ex.: reduzir a falta de produtos nas lojas"></textarea></label><div class="fim"><a class="btn wa" id="enviar" target="_blank" rel="noopener">Pedir proposta no ${retorno.nome}</a><button class="btn claro" data-fechar>Escolher mais</button></div></div>`,
+    `<div class="in">${topo}<p>Marque o que souber. O resto você combina com o especialista.</p><div>${lista}</div><label>O que você quer melhorar? (opcional)<textarea id="obj" rows="2" maxlength="600" placeholder="Ex.: reduzir a falta de produtos nas lojas"></textarea></label><div class="fim"><button class="btn" data-seguir>Continuar</button><button class="btn claro" data-fechar>Escolher mais</button></div></div>`,
   );
   $('obj').value = objetivo;
+}
+
+// Segundo passo: os dados da reunião. Nada é obrigatório, porque o bot pergunta o que faltar.
+function abrirDados() {
+  abrir(
+    'pedido',
+    `<div class="in"><div>${fechar}<h2>Para quem é a proposta?</h2></div><p>Com estes dados, a conversa já começa pela data da reunião. Se preferir, deixe em branco e informe por lá.</p><label>Nome completo<input class="campo" id="p-nome" data-contato="nome" autocomplete="name" maxlength="120"></label><label>E-mail da empresa<input class="campo" id="p-email" data-contato="email" type="email" autocomplete="email" inputmode="email" maxlength="200" aria-describedby="dica-email erro-dados" placeholder="nome@empresa.com.br"><span class="sm" id="dica-email" role="status"></span></label><label>CNPJ da empresa<input class="campo" id="p-cnpj" data-contato="cnpj" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="erro-dados" placeholder="00.000.000/0000-00"></label><p class="erro" id="erro-dados" role="alert"></p><div class="fim"><a class="btn wa" id="enviar" target="_blank" rel="noopener">Pedir proposta no ${retorno.nome}</a><button class="btn claro" data-voltar>Voltar ao pedido</button><p class="sm">Seus dados vão na mensagem do ${retorno.nome}, só para a proposta e a reunião. Veja a <a href="${PRIVACIDADE}" target="_blank" rel="noopener">política de privacidade</a>.</p></div></div>`,
+  );
+  for (const [campo] of DADOS) $(`p-${campo}`).value = contato[campo];
+  dicaEmail();
   $('enviar').href = retorno.url(mensagem());
 }
 
+const dicaEmail = () => {
+  $('dica-email').textContent = EMAIL_PESSOAL.test(contato.email)
+    ? 'Se tiver, use o e-mail da empresa. O convite da reunião vai para ele.'
+    : '';
+};
+
+// Confere só o que foi preenchido.
+function dadosConferem() {
+  const erro =
+    contato.email && !$('p-email').checkValidity()
+      ? ['email', 'Confira o e-mail ou deixe em branco.']
+      : contato.cnpj && !cnpjValido(contato.cnpj)
+        ? ['cnpj', 'Confira o CNPJ ou deixe em branco.']
+        : null;
+  for (const [campo] of DADOS) $(`p-${campo}`).setAttribute('aria-invalid', campo === erro?.[0]);
+  $('erro-dados').textContent = erro?.[1] ?? '';
+  if (erro) $(`p-${erro[0]}`).focus();
+  return !erro;
+}
+
 function mostrarEnviado() {
+  const falta = new Intl.ListFormat('pt-BR').format(
+    [
+      ['nome', 'nome completo'],
+      ['email', 'e-mail'],
+      ['cnpj', 'CNPJ'],
+    ]
+      .filter(([campo]) => !contato[campo])
+      .map(([, texto]) => texto),
+  );
   abrir(
     'pedido',
-    `<div class="in"><div>${fechar}<h2>Falta só enviar</h2></div><p>Abrimos o ${retorno.nome} com esta mensagem pronta. Toque em enviar por lá.</p><p class="msg" id="msg"></p><p>Na conversa, você informa nome, e-mail e CNPJ e marca a reunião com o especialista.</p><div class="fim"><a class="btn wa" href="${escapa(retorno.url(mensagem()))}" target="_blank" rel="noopener">Abrir o ${retorno.nome} de novo</a><button class="btn claro" data-voltar>Voltar ao pedido</button><button class="elo" data-limpar>Já enviei, fazer outro pedido</button></div></div>`,
+    `<div class="in"><div>${fechar}<h2>Falta só enviar</h2></div><p>Abrimos o ${retorno.nome} com esta mensagem pronta. Toque em enviar por lá.</p><p class="msg" id="msg"></p><p>${falta ? `Na conversa, você informa ${falta} e marca a reunião com o especialista.` : 'Na conversa, você só escolhe o melhor horário para a reunião com o especialista.'}</p><div class="fim"><a class="btn wa" href="${escapa(retorno.url(mensagem()))}" target="_blank" rel="noopener">Abrir o ${retorno.nome} de novo</a><button class="btn claro" data-voltar>Voltar ao pedido</button><button class="elo" data-limpar>Já enviei, fazer outro pedido</button></div></div>`,
   );
   $('msg').textContent = mensagem();
 }
@@ -182,6 +238,23 @@ function mascaraCnpj(v) {
     (c.length > 8 ? `/${c.slice(8, 12)}` : '') +
     (c.length > 12 ? `-${c.slice(12)}` : '')
   );
+}
+
+// Dígitos verificadores, no formato só de números e no novo, com letras.
+function cnpjValido(v) {
+  const c = limparCnpj(v);
+  const digito = base => {
+    let peso = base.length - 7;
+    let soma = 0;
+    for (const x of base) {
+      soma += (x.charCodeAt(0) - 48) * peso--;
+      if (peso < 2) peso = 9;
+    }
+    const resto = soma % 11;
+    return resto < 2 ? 0 : 11 - resto;
+  };
+  const d = digito(c.slice(0, 12));
+  return /^[A-Z0-9]{12}\d{2}$/.test(c) && new Set(c).size > 1 && c.slice(12) === `${d}${digito(c.slice(0, 12) + d)}`;
 }
 
 function abrirCase(id) {
@@ -204,9 +277,10 @@ async function pedirCase(form) {
     if (campo) $(campo).focus();
   };
   if (!email || !$('email').checkValidity()) return falha('Confira o e-mail. O link do PDF vai para esse endereço.', 'email');
-  if (cnpj.length !== 14) return falha('O CNPJ tem 14 caracteres. Confira o número da empresa.', 'cnpj');
+  if (!cnpjValido(cnpj)) return falha('Confira o CNPJ da empresa.', 'cnpj');
   falha('');
   Object.assign(contato, { email, cnpj: mascaraCnpj(cnpj) });
+  guardar();
 
   const botao = form.querySelector('[type=submit]');
   botao.disabled = true;
@@ -241,7 +315,12 @@ function mudou() {
 
 document.addEventListener('click', e => {
   if (e.target.tagName === 'DIALOG') return e.target.close();
-  if (e.target.closest('a')?.id === 'enviar') return void setTimeout(mostrarEnviado); // depois que o navegador abrir o link
+  if (e.target.closest('a')?.id === 'enviar') {
+    if (dadosConferem())
+      setTimeout(mostrarEnviado); // depois que o navegador abrir o link
+    else e.preventDefault();
+    return;
+  }
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
@@ -258,13 +337,13 @@ document.addEventListener('click', e => {
     if (i < 0) marcadas.push(d.opcao);
     else marcadas.splice(i, 1);
     b.setAttribute('aria-pressed', i < 0);
-    $('enviar').href = retorno.url(mensagem());
     guardar();
   } else if (d.remover) {
     itens = itens.filter(i => i.id !== d.remover);
     mudou();
     abrirPedido();
-  } else if (b.id === 'abrir-pedido' || 'voltar' in d) abrirPedido();
+  } else if ('seguir' in d) abrirDados();
+  else if (b.id === 'abrir-pedido' || 'voltar' in d) abrirPedido();
   else if ('limpar' in d) {
     itens = [];
     objetivo = '';
@@ -274,11 +353,20 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('input', e => {
-  if (e.target.id === 'obj') {
-    objetivo = e.target.value;
+  const campo = e.target;
+  if ((campo.id === 'cnpj' || campo.id === 'p-cnpj') && campo.selectionEnd === campo.value.length) campo.value = mascaraCnpj(campo.value);
+  if (campo.id === 'obj') objetivo = campo.value;
+  else if (campo.dataset.contato) {
+    contato[campo.dataset.contato] = campo.value.trim();
+    campo.removeAttribute('aria-invalid');
+    $('erro-dados').textContent = '';
     $('enviar').href = retorno.url(mensagem());
-    guardar();
-  } else if (e.target.id === 'cnpj' && e.target.selectionEnd === e.target.value.length) e.target.value = mascaraCnpj(e.target.value);
+  } else return;
+  guardar();
+});
+
+document.addEventListener('change', e => {
+  if (e.target.id === 'p-email') dicaEmail();
 });
 
 document.addEventListener('submit', e => {
