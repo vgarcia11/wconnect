@@ -1,3 +1,4 @@
+import { canais, logo } from './canais.js';
 import { produtos, solucoes, cases, premios, ilustracao } from './catalogo.js';
 
 // Retorno ao canal que abriu a loja. O link do bot traz ?canal=nome; sem ele, ou com um nome fora da lista, vale o padrão.
@@ -120,6 +121,7 @@ function mostrarPagina() {
         <dl>
           <div><dt>O que faz</dt><dd><ul>${p.faz.map(f => `<li>${escapa(f)}</li>`).join('')}</ul></dd></div>
           <div><dt>Para quem é</dt><dd>${escapa(p.paraQuem)}</dd></div>
+          ${p.integra ? `<div><dt>O que integramos</dt><dd>${escapa(p.integra)}<ul class="canais">${canais.map(c => `<li>${logo(c)}${escapa(c)}</li>`).join('')}</ul></dd></div>` : ''}
           <div><dt>Como começar</dt><dd>${p.inicio ? `<strong>${escapa(p.inicio)}.</strong> ${escapa(p.inicioTexto)}` : 'Uma conversa com o especialista, para entender o seu produto.'}</dd></div>
           ${p.prova ? `<div><dt>Quem usa</dt><dd>${escapa(p.prova)}${p.caso ? ` <button class="elo" data-case="${p.caso}">Receber o case em PDF</button>` : ''}</dd></div>` : ''}
           <div class="acao" data-botao="${p.id}"></div>
@@ -174,7 +176,7 @@ function abrirPedido(aberto = itens.at(-1)?.id) {
       const perguntas = Object.entries(perguntasDe(p))
         .map(
           ([q, opcoes]) =>
-            `<fieldset><legend>${escapa(q)}</legend><div class="cs">${opcoes.map(o => `<button class="chip" data-item="${p.id}" data-pergunta="${escapa(q)}" data-opcao="${escapa(o)}" aria-pressed="${!!i.opcoes[q]?.includes(o)}">${escapa(o)}</button>`).join('')}</div></fieldset>`,
+            `<fieldset><legend>${escapa(q)}</legend><div class="cs">${opcoes.map(o => `<button class="chip" data-item="${p.id}" data-pergunta="${escapa(q)}" data-opcao="${escapa(o)}" aria-pressed="${!!i.opcoes[q]?.includes(o)}">${logo(o)}${escapa(o)}</button>`).join('')}</div></fieldset>`,
         )
         .join('');
       return `<details name="itens" ${p.id === aberto ? 'open' : ''}><summary>${escapa(p.nome)}</summary>${perguntas}<button class="elo" data-remover="${p.id}">Remover ${escapa(p.nome)}</button></details>`;

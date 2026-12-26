@@ -1,4 +1,6 @@
 // Catálogo da loja: produtos, soluções sob medida, cases, prêmios e ilustrações. É o arquivo a editar quando um texto mudar.
+import { canais } from './canais.js';
+
 // A ordem dos produtos é a mesma do menu da Luzia no WhatsApp.
 const ERP = ['SAP', 'TOTVS', 'Oracle', 'Linx', 'Alpha7', 'Outro'];
 
@@ -8,7 +10,7 @@ export const produtos = [
     id: 'wai',
     nome: 'WAI Atendimento',
     menu: 'Atendimento e prospecção com IA em vários canais.',
-    descricao: 'Uma IA que atende seus clientes e busca novos contatos, por telefone, WhatsApp, Instagram, site e e-mail.',
+    descricao: 'Uma IA que atende seus clientes e busca novos contatos, por telefone, WhatsApp, redes sociais, site e e-mail.',
     faz: [
       'Atende no mesmo número, por voz e por WhatsApp',
       'Consulta seus sistemas durante a conversa',
@@ -16,11 +18,12 @@ export const produtos = [
       'Passa para uma pessoa com o histórico completo',
     ],
     paraQuem: 'Empresas que atendem ou vendem por mais de um canal.',
+    integra: 'Também integramos estes canais e ferramentas à sua operação.',
     inicio: 'Demonstração do WAI Atendimento',
     inicioTexto: 'Veja o agente atendendo na prática.',
     perguntas: {
       'O que você precisa': ['Atendimento', 'Prospecção'],
-      Canais: ['WhatsApp', 'Telefone', 'Instagram', 'Site', 'E-mail'],
+      'Canais e ferramentas': canais,
       'Contatos por mês': ['Até 1 mil', '1 a 10 mil', 'Mais de 10 mil'],
     },
   },

@@ -225,6 +225,53 @@ h2 {
   color: #fff;
 }
 
+/* Logos dos canais: na cor da marca e, sobre fundo escuro ou no toque, na cor do texto. */
+.marca {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: var(--marca, currentColor);
+}
+.marca[viewBox^='0 0 34'] {
+  width: 28px;
+}
+.marca .traco {
+  fill: none;
+  stroke: var(--marca, currentColor);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chip:has(.marca) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.chip:hover .marca,
+.chip[aria-pressed='true'] .marca {
+  --marca: currentColor !important;
+}
+.produto dd ul.canais {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.produto dd ul.canais li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  font-weight: 500;
+  font-size: 14.5px;
+}
+.produto dd ul.canais li::before {
+  content: none;
+}
+
 .elo {
   min-height: 44px;
   padding: 0;
