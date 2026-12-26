@@ -23,6 +23,10 @@ O link enviado pelo bot pode trazer `?canal=whatsapp`. Sem o parâmetro, ou com 
 
 `#wai`, `#apolo`, `#credify`, `#wtrust` e `#solucoes` abrem a loja no ponto certo. Exemplo: `/?canal=whatsapp#apolo`.
 
+## Dados que vêm da conversa
+
+O bot envia o link com um código temporário, como `/?c=<código>#apolo`. A loja troca o código por nome, e-mail e CNPJ já conhecidos e preenche a tela "Para quem é a proposta?". O código vale 24 horas e sai do endereço assim que a página abre. Sem código, os campos ficam em branco.
+
 ## Cases em PDF
 
 A loja envia e-mail, CNPJ e o código do case ao fluxo `WCONNECT_LOJA_cases`, no n8n wconnect.tech. O fluxo confere os dados, registra o pedido na tabela `loja_wconnect_pedidos_case` e manda por e-mail um link do PDF que vale 3 dias. A loja nunca recebe o link.

@@ -6,6 +6,7 @@ const RETORNOS = {
   whatsapp: { nome: 'WhatsApp', url: texto => `https://wa.me/551150286511?text=${encodeURIComponent(texto)}` },
 };
 const CASES_URL = 'https://webhook.wconnect.tech/webhook/loja-wconnect-case';
+const DADOS_URL = 'https://webhook.wconnect.tech/webhook/loja-wconnect-dados';
 const PRIVACIDADE = 'https://wconnect.com.br/politica-de-privacidade';
 const CHAVE = 'loja-wconnect-pedido';
 
@@ -177,11 +178,45 @@ function abrirPedido(aberto = itens.at(-1)?.id) {
   $('obj').value = objetivo;
 }
 
+// O link enviado pelo bot traz um código temporário (?c=). Com ele, a loja busca o que a pessoa já informou na conversa.
+// Sem código, com código vencido ou sem conexão, os campos ficam em branco e a loja funciona do mesmo jeito.
+let veioDaConversa = false;
+async function buscarDadosDaConversa() {
+  const url = new URL(location.href);
+  const codigo = url.searchParams.get('c');
+  if (!codigo) return;
+  // Tira o código do endereço, para não ir junto se a pessoa compartilhar a página.
+  url.searchParams.delete('c');
+  history.replaceState(null, '', url);
+  if (!/^[0-9a-f]{32}$/.test(codigo)) return;
+  let dados;
+  try {
+    const r = await fetch(DADOS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codigo }),
+      signal: AbortSignal.timeout(15000),
+    });
+    dados = await r.json();
+  } catch {
+    return;
+  }
+  for (const [campo] of DADOS) {
+    const valor = typeof dados?.[campo] === 'string' ? dados[campo].slice(0, 200) : '';
+    if (!valor || contato[campo]) continue; // o que a pessoa digitou vale mais
+    contato[campo] = campo === 'cnpj' ? mascaraCnpj(valor) : valor;
+    veioDaConversa = true;
+  }
+  if (!veioDaConversa) return;
+  guardar();
+  if ($('pedido').open && $('p-nome')) abrirDados();
+}
+
 // Segundo passo: os dados da reunião. Nada é obrigatório, porque o bot pergunta o que faltar.
 function abrirDados() {
   abrir(
     'pedido',
-    `<div class="in"><div>${fechar}<h2>Para quem é a proposta?</h2></div><p>Com estes dados, a conversa já começa pela data da reunião. Se preferir, deixe em branco e informe por lá.</p><label>Nome completo<input class="campo" id="p-nome" data-contato="nome" autocomplete="name" maxlength="120"></label><label>E-mail da empresa<input class="campo" id="p-email" data-contato="email" type="email" autocomplete="email" inputmode="email" maxlength="200" aria-describedby="dica-email erro-dados" placeholder="nome@empresa.com.br"><span class="sm" id="dica-email" role="status"></span></label><label>CNPJ da empresa<input class="campo" id="p-cnpj" data-contato="cnpj" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="erro-dados" placeholder="00.000.000/0000-00"></label><p class="erro" id="erro-dados" role="alert"></p><div class="fim"><a class="btn wa" id="enviar" target="_blank" rel="noopener">Pedir proposta no ${retorno.nome}</a><button class="btn claro" data-voltar>Voltar ao pedido</button><p class="sm">Seus dados vão na mensagem do ${retorno.nome}, só para a proposta e a reunião. Veja a <a href="${PRIVACIDADE}" target="_blank" rel="noopener">política de privacidade</a>.</p></div></div>`,
+    `<div class="in"><div>${fechar}<h2>Para quem é a proposta?</h2></div><p>${veioDaConversa ? 'Já preenchemos o que temos da nossa conversa. Confira e complete o que faltar.' : 'Com estes dados, a conversa já começa pela data da reunião. Se preferir, deixe em branco e informe por lá.'}</p><label>Nome completo<input class="campo" id="p-nome" data-contato="nome" autocomplete="name" maxlength="120"></label><label>E-mail da empresa<input class="campo" id="p-email" data-contato="email" type="email" autocomplete="email" inputmode="email" maxlength="200" aria-describedby="dica-email erro-dados" placeholder="nome@empresa.com.br"><span class="sm" id="dica-email" role="status"></span></label><label>CNPJ da empresa<input class="campo" id="p-cnpj" data-contato="cnpj" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="erro-dados" placeholder="00.000.000/0000-00"></label><p class="erro" id="erro-dados" role="alert"></p><div class="fim"><a class="btn wa" id="enviar" target="_blank" rel="noopener">Pedir proposta no ${retorno.nome}</a><button class="btn claro" data-voltar>Voltar ao pedido</button><p class="sm">Seus dados vão na mensagem do ${retorno.nome}, só para a proposta e a reunião. Veja a <a href="${PRIVACIDADE}" target="_blank" rel="noopener">política de privacidade</a>.</p></div></div>`,
   );
   for (const [campo] of DADOS) $(`p-${campo}`).value = contato[campo];
   dicaEmail();
@@ -379,3 +414,4 @@ mostrarPagina();
 mostrarBotoes();
 // O link pode apontar direto para um produto, como /#apolo. A lista só existe agora, então a rolagem é feita aqui.
 if (location.hash.length > 1) $(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: 'instant' });
+buscarDadosDaConversa();
