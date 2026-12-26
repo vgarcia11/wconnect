@@ -248,14 +248,27 @@ async function buscarDadosDaConversa() {
   if ($('pedido').open && $('p-nome')) abrirDados();
 }
 
-// Entrega o pedido na conversa de origem, sem a pessoa precisar enviar mensagem.
+// Confere os dados no servidor e entrega o pedido na conversa de origem, sem a pessoa precisar enviar mensagem.
+// O visitante direto, e quem tem o código vencido, segue para o canal com a mensagem pronta.
 async function entregarPedido(botao) {
   if (!dadosConferem()) return;
+  const rotulo = botao.textContent;
   botao.disabled = true;
-  botao.textContent = 'Enviando…';
-  const { codigo, retorno: volta } = conversa;
-  const resposta = await consultar(PEDIDO_URL, { codigo, texto: mensagem() }, 40000);
-  if (resposta?.ok !== true) return mostrarEnviado(false);
+  botao.textContent = 'Conferindo seus dados…';
+  const volta = conversa?.retorno;
+  const resposta = await consultar(PEDIDO_URL, { codigo: conversa?.codigo ?? '', texto: mensagem() }, conversa ? 40000 : 20000);
+  const campo = { EMAIL_INVALIDO: 'email', CNPJ_NAO_CONFIRMADO: 'cnpj' }[resposta?.codigo];
+  if (campo) {
+    botao.disabled = false;
+    botao.textContent = rotulo;
+    return mostrarErro(campo, resposta.mensagem);
+  }
+  if (resposta?.ok !== true) {
+    const { url, copiar } = destino();
+    mostrarEnviado();
+    if (!copiar) location.href = url(mensagem());
+    return;
+  }
   // O código vale para um pedido só.
   conversa = null;
   guardarConversa();
@@ -267,49 +280,50 @@ async function entregarPedido(botao) {
     'pedido',
     `<div class="in"><div>${fechar}<h2>Pedido enviado</h2></div><p role="status">${resposta.modo === 'nota' ? 'Nosso atendente já recebeu o seu pedido e continua com você na conversa.' : 'A Luzia já recebeu o seu pedido e continua com você na conversa, para marcar a reunião com o especialista.'}</p><div class="fim">${canalDeVolta ? `<a class="btn${volta.canal === 'whatsapp' ? ' wa' : ''}" id="voltar-conversa" href="${escapa(volta.url)}">Voltar ao ${canalDeVolta}</a>` : '<p>Volte à conversa em que você recebeu o link.</p>'}<button class="btn claro" data-fechar>Continuar na loja</button></div></div>`,
   );
+  // Alguns navegadores não abrem o aplicativo sozinhos: o botão de voltar fica na tela.
+  if (canalDeVolta) location.href = volta.url;
 }
 
-// Segundo passo: os dados da reunião. Nada é obrigatório, porque o bot pergunta o que faltar.
+// Segundo passo: os dados da reunião. O nome é opcional, porque o bot pergunta se faltar.
 function abrirDados() {
   const { nome } = destino();
-  const enviar = conversa
-    ? '<button class="btn wa" id="entregar">Pedir proposta</button>'
-    : `<a class="btn wa" id="enviar" target="_blank" rel="noopener">Pedir proposta no ${nome}</a>`;
   abrir(
     'pedido',
-    `<div class="in"><div>${fechar}<h2>Para quem é a proposta?</h2></div><p>${veioDaConversa || (conversa && Object.values(contato).some(Boolean)) ? 'Já preenchemos o que temos da nossa conversa. Confira e complete o que faltar.' : 'Com estes dados, a conversa já começa pela data da reunião. Se preferir, deixe em branco e informe por lá.'}</p><label>Nome completo<input class="campo" id="p-nome" data-contato="nome" autocomplete="name" maxlength="120"></label><label>E-mail da empresa<input class="campo" id="p-email" data-contato="email" type="email" autocomplete="email" inputmode="email" maxlength="200" aria-describedby="dica-email erro-dados" placeholder="nome@empresa.com.br"><span class="sm" id="dica-email" role="status"></span></label><label>CNPJ da empresa<input class="campo" id="p-cnpj" data-contato="cnpj" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="erro-dados" placeholder="00.000.000/0000-00"></label><p class="erro" id="erro-dados" role="alert"></p><div class="fim">${enviar}<button class="btn claro" data-voltar>Voltar ao pedido</button><p class="sm">Seus dados vão ${conversa ? 'para a nossa conversa' : `na mensagem do ${nome}`}, só para a proposta e a reunião. Veja a <a href="${PRIVACIDADE}" target="_blank" rel="noopener">política de privacidade</a>.</p></div></div>`,
+    `<div class="in"><div>${fechar}<h2>Para quem é a proposta?</h2></div><p>${veioDaConversa || (conversa && Object.values(contato).some(Boolean)) ? 'Já preenchemos o que temos da nossa conversa. Confira e complete o que faltar.' : 'Com estes dados, a conversa já começa pela data da reunião.'}</p><label>Nome completo (opcional)<input class="campo" id="p-nome" data-contato="nome" autocomplete="name" maxlength="120"></label><label>E-mail da empresa<input class="campo" id="p-email" data-contato="email" type="email" autocomplete="email" inputmode="email" maxlength="200" aria-describedby="erro-dados" placeholder="nome@empresa.com.br"></label><label>CNPJ da empresa<input class="campo" id="p-cnpj" data-contato="cnpj" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="erro-dados" placeholder="00.000.000/0000-00"></label><p class="erro" id="erro-dados" role="alert"></p><div class="fim"><button class="btn wa" id="entregar">Pedir proposta${conversa ? '' : ` no ${nome}`}</button><button class="btn claro" data-voltar>Voltar ao pedido</button><p class="sm">Seus dados vão ${conversa ? 'para a nossa conversa' : `na mensagem do ${nome}`}, só para a proposta e a reunião. Veja a <a href="${PRIVACIDADE}" target="_blank" rel="noopener">política de privacidade</a>.</p></div></div>`,
   );
   for (const [campo] of DADOS) $(`p-${campo}`).value = contato[campo];
-  dicaEmail();
-  atualizarLink();
 }
 
-function atualizarLink() {
-  if ($('enviar')) $('enviar').href = destino().url(mensagem());
+function mostrarErro(campo, texto) {
+  for (const [nome] of DADOS) $(`p-${nome}`).setAttribute('aria-invalid', nome === campo);
+  $('erro-dados').textContent = texto ?? '';
+  if (campo) $(`p-${campo}`).focus();
 }
 
-const dicaEmail = () => {
-  $('dica-email').textContent = EMAIL_PESSOAL.test(contato.email)
-    ? 'Se tiver, use o e-mail da empresa. O convite da reunião vai para ele.'
-    : '';
-};
+// O e-mail da empresa é pedido duas vezes. Na terceira, o pessoal é aceito.
+const PEDIDOS_DE_EMAIL = [
+  'Use o e-mail da empresa. O convite da reunião vai para ele.',
+  'O e-mail da empresa ajuda o especialista a se preparar. Se não tiver, toque de novo e seguimos com este.',
+];
+let pedidosDeEmail = 0;
 
-// Confere só o que foi preenchido.
 function dadosConferem() {
   const erro =
-    contato.email && !$('p-email').checkValidity()
-      ? ['email', 'Confira o e-mail ou deixe em branco.']
-      : contato.cnpj && !cnpjValido(contato.cnpj)
-        ? ['cnpj', 'Confira o CNPJ ou deixe em branco.']
-        : null;
-  for (const [campo] of DADOS) $(`p-${campo}`).setAttribute('aria-invalid', campo === erro?.[0]);
-  $('erro-dados').textContent = erro?.[1] ?? '';
-  if (erro) $(`p-${erro[0]}`).focus();
-  return !erro;
+    contato.nome && !/\S\s+\S/.test(contato.nome)
+      ? ['nome', 'Inclua o sobrenome ou deixe o nome em branco.']
+      : !contato.email || !$('p-email').checkValidity()
+        ? ['email', 'Informe um e-mail válido.']
+        : !cnpjValido(contato.cnpj)
+          ? ['cnpj', 'Confira o CNPJ da empresa.']
+          : EMAIL_PESSOAL.test(contato.email) && pedidosDeEmail < PEDIDOS_DE_EMAIL.length
+            ? ['email', PEDIDOS_DE_EMAIL[pedidosDeEmail++]]
+            : [];
+  mostrarErro(...erro);
+  return !erro.length;
 }
 
-// A pessoa envia a mensagem pronta. "aberto" diz se o canal já foi aberto pelo toque dela.
-function mostrarEnviado(aberto = true) {
+// A pessoa envia a mensagem pronta.
+function mostrarEnviado() {
   const { nome, url, copiar } = destino();
   const falta = new Intl.ListFormat('pt-BR').format(
     [
@@ -322,7 +336,7 @@ function mostrarEnviado(aberto = true) {
   );
   abrir(
     'pedido',
-    `<div class="in"><div>${fechar}<h2>Falta só enviar</h2></div><p>${copiar ? `Copie esta mensagem e envie na conversa do ${nome}.` : aberto ? `Abrimos o ${nome} com esta mensagem pronta. Toque em enviar por lá.` : `Abra o ${nome} com esta mensagem pronta e toque em enviar.`}</p><p class="msg" id="msg"></p><p>${falta ? `Na conversa, você informa ${falta} e marca a reunião com o especialista.` : 'Na conversa, você só escolhe o melhor horário para a reunião com o especialista.'}</p><div class="fim">${copiar ? '<button class="btn" data-copiar>Copiar mensagem</button>' : ''}<a class="btn${copiar ? ' claro' : ' wa'}" href="${escapa(url(mensagem()))}" target="_blank" rel="noopener">Abrir o ${nome}${aberto ? ' de novo' : ''}</a><button class="btn claro" data-voltar>Voltar ao pedido</button><button class="elo" data-limpar>Já enviei, fazer outro pedido</button></div></div>`,
+    `<div class="in"><div>${fechar}<h2>Falta só enviar</h2></div><p>${copiar ? `Copie esta mensagem e envie na conversa do ${nome}.` : `Abrimos o ${nome} com esta mensagem pronta. Toque em enviar por lá.`}</p><p class="msg" id="msg"></p><p>${falta ? `Na conversa, você informa ${falta} e marca a reunião com o especialista.` : 'Na conversa, você só escolhe o melhor horário para a reunião com o especialista.'}</p><div class="fim">${copiar ? '<button class="btn" data-copiar>Copiar mensagem</button>' : ''}<a class="btn${copiar ? ' claro' : ' wa'}" href="${escapa(url(mensagem()))}" target="_blank" rel="noopener">Abrir o ${nome}${copiar ? '' : ' de novo'}</a><button class="btn claro" data-voltar>Voltar ao pedido</button><button class="elo" data-limpar>Já enviei, fazer outro pedido</button></div></div>`,
   );
   $('msg').textContent = mensagem();
 }
@@ -407,12 +421,6 @@ function mudou() {
 
 document.addEventListener('click', e => {
   if (e.target.tagName === 'DIALOG') return e.target.close();
-  if (e.target.closest('a')?.id === 'enviar') {
-    if (dadosConferem())
-      setTimeout(mostrarEnviado); // depois que o navegador abrir o link
-    else e.preventDefault();
-    return;
-  }
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
@@ -458,13 +466,8 @@ document.addEventListener('input', e => {
     contato[campo.dataset.contato] = campo.value.trim();
     campo.removeAttribute('aria-invalid');
     $('erro-dados').textContent = '';
-    atualizarLink();
   } else return;
   guardar();
-});
-
-document.addEventListener('change', e => {
-  if (e.target.id === 'p-email') dicaEmail();
 });
 
 document.addEventListener('submit', e => {
