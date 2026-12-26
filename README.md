@@ -27,6 +27,8 @@ O link enviado pelo bot pode trazer `?canal=whatsapp`. Sem o parâmetro, ou com 
 
 O bot envia o link com um código temporário, como `/?c=<código>#apolo`. A loja troca o código por nome, e-mail e CNPJ já conhecidos e preenche a tela "Para quem é a proposta?". O código vale 24 horas e sai do endereço assim que a página abre. Sem código, os campos ficam em branco.
 
+Com o código, o pedido também não depende de mensagem: a loja entrega o texto ao fluxo `WCONNECT_LOJA_pedido`, no n8n wconnect.tech, e a Luzia continua a conversa de onde parou, no mesmo canal. Se um atendente assumiu a conversa, ele recebe o pedido em nota privada. Se a entrega não for possível, a loja oferece a mensagem pronta, como para o visitante direto. O código serve para um pedido.
+
 ## Cases em PDF
 
 A loja envia e-mail, CNPJ e o código do case ao fluxo `WCONNECT_LOJA_cases`, no n8n wconnect.tech. O fluxo confere os dados, registra o pedido na tabela `loja_wconnect_pedidos_case` e manda por e-mail um link do PDF que vale 3 dias. A loja nunca recebe o link.

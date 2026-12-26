@@ -7,8 +7,10 @@ const RETORNOS = {
 };
 const CASES_URL = 'https://webhook.wconnect.tech/webhook/loja-wconnect-case';
 const DADOS_URL = 'https://webhook.wconnect.tech/webhook/loja-wconnect-dados';
+const PEDIDO_URL = 'https://webhook.wconnect.tech/webhook/loja-wconnect-pedido';
 const PRIVACIDADE = 'https://wconnect.com.br/politica-de-privacidade';
 const CHAVE = 'loja-wconnect-pedido';
+const CHAVE_CONVERSA = 'loja-wconnect-conversa';
 
 const canalDoLink = new URLSearchParams(location.search).get('canal');
 const canal = Object.hasOwn(RETORNOS, canalDoLink ?? '') ? canalDoLink : 'whatsapp';
@@ -30,6 +32,7 @@ const EMAIL_PESSOAL = /@(gmail|hotmail|outlook|live|yahoo|icloud|msn|uol|bol|ter
 
 let itens = []; // {id, opcoes:{pergunta:[respostas]}}
 let objetivo = '';
+let conversa = null; // {codigo, retorno}: só para quem veio pelo link do bot
 const contato = { nome: '', email: '', cnpj: '' }; // vale para a proposta e para os cases
 
 // Quem tem uma oferta de entrada ganha a pergunta "Como quer começar".
@@ -49,6 +52,12 @@ function recuperar() {
   try {
     const salvo = JSON.parse(sessionStorage.getItem(CHAVE)) ?? {};
     for (const campo in contato) if (typeof salvo[campo] === 'string') contato[campo] = salvo[campo].slice(0, 200);
+  } catch {
+    /* navegação privada */
+  }
+  try {
+    const salva = JSON.parse(sessionStorage.getItem(CHAVE_CONVERSA));
+    if (/^[0-9a-f]{32}$/.test(salva?.codigo)) conversa = { codigo: salva.codigo, retorno: retornoValido(salva.retorno) };
   } catch {
     /* navegação privada */
   }
@@ -178,9 +187,43 @@ function abrirPedido(aberto = itens.at(-1)?.id) {
   $('obj').value = objetivo;
 }
 
-// O link enviado pelo bot traz um código temporário (?c=). Com ele, a loja busca o que a pessoa já informou na conversa.
-// Sem código, com código vencido ou sem conexão, os campos ficam em branco e a loja funciona do mesmo jeito.
+// O link enviado pelo bot traz um código temporário (?c=). Com ele, a loja busca o que a pessoa já informou na conversa
+// e entrega o pedido direto ao bot. Sem código, com código vencido ou sem conexão, a loja funciona como para qualquer visitante.
 let veioDaConversa = false;
+async function consultar(url, dados, espera) {
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(dados),
+      signal: AbortSignal.timeout(espera),
+    });
+    return await r.json();
+  } catch {
+    return null; // sem conexão, demora ou resposta inválida
+  }
+}
+
+// Só endereços de conversa do WhatsApp e de bots do Telegram.
+const retornoValido = r => (/^https:\/\/(wa\.me\/\d{10,15}|t\.me\/\w{2,29}bot)$/i.test(r?.url) ? { canal: r.canal, url: r.url } : null);
+
+function guardarConversa() {
+  try {
+    if (conversa) sessionStorage.setItem(CHAVE_CONVERSA, JSON.stringify(conversa));
+    else sessionStorage.removeItem(CHAVE_CONVERSA);
+  } catch {
+    /* navegação privada */
+  }
+}
+
+// Para onde a pessoa volta: a conversa de origem ou, para o visitante direto, o canal padrão.
+function destino() {
+  const r = conversa?.retorno;
+  if (r?.canal === 'whatsapp') return { nome: 'WhatsApp', url: texto => `${r.url}?text=${encodeURIComponent(texto)}` };
+  if (r?.canal === 'telegram') return { nome: 'Telegram', url: () => r.url, copiar: true };
+  return retorno;
+}
+
 async function buscarDadosDaConversa() {
   const url = new URL(location.href);
   const codigo = url.searchParams.get('c');
@@ -189,38 +232,60 @@ async function buscarDadosDaConversa() {
   url.searchParams.delete('c');
   history.replaceState(null, '', url);
   if (!/^[0-9a-f]{32}$/.test(codigo)) return;
-  let dados;
-  try {
-    const r = await fetch(DADOS_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ codigo }),
-      signal: AbortSignal.timeout(15000),
-    });
-    dados = await r.json();
-  } catch {
-    return;
-  }
+  const dados = await consultar(DADOS_URL, { codigo }, 15000);
   for (const [campo] of DADOS) {
     const valor = typeof dados?.[campo] === 'string' ? dados[campo].slice(0, 200) : '';
     if (!valor || contato[campo]) continue; // o que a pessoa digitou vale mais
     contato[campo] = campo === 'cnpj' ? mascaraCnpj(valor) : valor;
     veioDaConversa = true;
   }
-  if (!veioDaConversa) return;
+  if (dados?.conversa === true) {
+    conversa = { codigo, retorno: retornoValido(dados.retorno) };
+    guardarConversa();
+  }
+  if (!veioDaConversa && !conversa) return;
   guardar();
   if ($('pedido').open && $('p-nome')) abrirDados();
 }
 
-// Segundo passo: os dados da reunião. Nada é obrigatório, porque o bot pergunta o que faltar.
-function abrirDados() {
+// Entrega o pedido na conversa de origem, sem a pessoa precisar enviar mensagem.
+async function entregarPedido(botao) {
+  if (!dadosConferem()) return;
+  botao.disabled = true;
+  botao.textContent = 'Enviando…';
+  const { codigo, retorno: volta } = conversa;
+  const resposta = await consultar(PEDIDO_URL, { codigo, texto: mensagem() }, 40000);
+  if (resposta?.ok !== true) return mostrarEnviado(false);
+  // O código vale para um pedido só.
+  conversa = null;
+  guardarConversa();
+  itens = [];
+  objetivo = '';
+  mudou();
+  const canalDeVolta = { whatsapp: 'WhatsApp', telegram: 'Telegram' }[volta?.canal];
   abrir(
     'pedido',
-    `<div class="in"><div>${fechar}<h2>Para quem é a proposta?</h2></div><p>${veioDaConversa ? 'Já preenchemos o que temos da nossa conversa. Confira e complete o que faltar.' : 'Com estes dados, a conversa já começa pela data da reunião. Se preferir, deixe em branco e informe por lá.'}</p><label>Nome completo<input class="campo" id="p-nome" data-contato="nome" autocomplete="name" maxlength="120"></label><label>E-mail da empresa<input class="campo" id="p-email" data-contato="email" type="email" autocomplete="email" inputmode="email" maxlength="200" aria-describedby="dica-email erro-dados" placeholder="nome@empresa.com.br"><span class="sm" id="dica-email" role="status"></span></label><label>CNPJ da empresa<input class="campo" id="p-cnpj" data-contato="cnpj" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="erro-dados" placeholder="00.000.000/0000-00"></label><p class="erro" id="erro-dados" role="alert"></p><div class="fim"><a class="btn wa" id="enviar" target="_blank" rel="noopener">Pedir proposta no ${retorno.nome}</a><button class="btn claro" data-voltar>Voltar ao pedido</button><p class="sm">Seus dados vão na mensagem do ${retorno.nome}, só para a proposta e a reunião. Veja a <a href="${PRIVACIDADE}" target="_blank" rel="noopener">política de privacidade</a>.</p></div></div>`,
+    `<div class="in"><div>${fechar}<h2>Pedido enviado</h2></div><p role="status">${resposta.modo === 'nota' ? 'Nosso atendente já recebeu o seu pedido e continua com você na conversa.' : 'A Luzia já recebeu o seu pedido e continua com você na conversa, para marcar a reunião com o especialista.'}</p><div class="fim">${canalDeVolta ? `<a class="btn${volta.canal === 'whatsapp' ? ' wa' : ''}" id="voltar-conversa" href="${escapa(volta.url)}">Voltar ao ${canalDeVolta}</a>` : '<p>Volte à conversa em que você recebeu o link.</p>'}<button class="btn claro" data-fechar>Continuar na loja</button></div></div>`,
+  );
+}
+
+// Segundo passo: os dados da reunião. Nada é obrigatório, porque o bot pergunta o que faltar.
+function abrirDados() {
+  const { nome } = destino();
+  const enviar = conversa
+    ? '<button class="btn wa" id="entregar">Pedir proposta</button>'
+    : `<a class="btn wa" id="enviar" target="_blank" rel="noopener">Pedir proposta no ${nome}</a>`;
+  abrir(
+    'pedido',
+    `<div class="in"><div>${fechar}<h2>Para quem é a proposta?</h2></div><p>${veioDaConversa || (conversa && Object.values(contato).some(Boolean)) ? 'Já preenchemos o que temos da nossa conversa. Confira e complete o que faltar.' : 'Com estes dados, a conversa já começa pela data da reunião. Se preferir, deixe em branco e informe por lá.'}</p><label>Nome completo<input class="campo" id="p-nome" data-contato="nome" autocomplete="name" maxlength="120"></label><label>E-mail da empresa<input class="campo" id="p-email" data-contato="email" type="email" autocomplete="email" inputmode="email" maxlength="200" aria-describedby="dica-email erro-dados" placeholder="nome@empresa.com.br"><span class="sm" id="dica-email" role="status"></span></label><label>CNPJ da empresa<input class="campo" id="p-cnpj" data-contato="cnpj" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="erro-dados" placeholder="00.000.000/0000-00"></label><p class="erro" id="erro-dados" role="alert"></p><div class="fim">${enviar}<button class="btn claro" data-voltar>Voltar ao pedido</button><p class="sm">Seus dados vão ${conversa ? 'para a nossa conversa' : `na mensagem do ${nome}`}, só para a proposta e a reunião. Veja a <a href="${PRIVACIDADE}" target="_blank" rel="noopener">política de privacidade</a>.</p></div></div>`,
   );
   for (const [campo] of DADOS) $(`p-${campo}`).value = contato[campo];
   dicaEmail();
-  $('enviar').href = retorno.url(mensagem());
+  atualizarLink();
+}
+
+function atualizarLink() {
+  if ($('enviar')) $('enviar').href = destino().url(mensagem());
 }
 
 const dicaEmail = () => {
@@ -243,7 +308,9 @@ function dadosConferem() {
   return !erro;
 }
 
-function mostrarEnviado() {
+// A pessoa envia a mensagem pronta. "aberto" diz se o canal já foi aberto pelo toque dela.
+function mostrarEnviado(aberto = true) {
+  const { nome, url, copiar } = destino();
   const falta = new Intl.ListFormat('pt-BR').format(
     [
       ['nome', 'nome completo'],
@@ -255,7 +322,7 @@ function mostrarEnviado() {
   );
   abrir(
     'pedido',
-    `<div class="in"><div>${fechar}<h2>Falta só enviar</h2></div><p>Abrimos o ${retorno.nome} com esta mensagem pronta. Toque em enviar por lá.</p><p class="msg" id="msg"></p><p>${falta ? `Na conversa, você informa ${falta} e marca a reunião com o especialista.` : 'Na conversa, você só escolhe o melhor horário para a reunião com o especialista.'}</p><div class="fim"><a class="btn wa" href="${escapa(retorno.url(mensagem()))}" target="_blank" rel="noopener">Abrir o ${retorno.nome} de novo</a><button class="btn claro" data-voltar>Voltar ao pedido</button><button class="elo" data-limpar>Já enviei, fazer outro pedido</button></div></div>`,
+    `<div class="in"><div>${fechar}<h2>Falta só enviar</h2></div><p>${copiar ? `Copie esta mensagem e envie na conversa do ${nome}.` : aberto ? `Abrimos o ${nome} com esta mensagem pronta. Toque em enviar por lá.` : `Abra o ${nome} com esta mensagem pronta e toque em enviar.`}</p><p class="msg" id="msg"></p><p>${falta ? `Na conversa, você informa ${falta} e marca a reunião com o especialista.` : 'Na conversa, você só escolhe o melhor horário para a reunião com o especialista.'}</p><div class="fim">${copiar ? '<button class="btn" data-copiar>Copiar mensagem</button>' : ''}<a class="btn${copiar ? ' claro' : ' wa'}" href="${escapa(url(mensagem()))}" target="_blank" rel="noopener">Abrir o ${nome}${aberto ? ' de novo' : ''}</a><button class="btn claro" data-voltar>Voltar ao pedido</button><button class="elo" data-limpar>Já enviei, fazer outro pedido</button></div></div>`,
   );
   $('msg').textContent = mensagem();
 }
@@ -320,18 +387,8 @@ async function pedirCase(form) {
   const botao = form.querySelector('[type=submit]');
   botao.disabled = true;
   botao.textContent = 'Enviando…';
-  let resposta = null;
-  try {
-    const r = await fetch(CASES_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ case: form.dataset.id, email, cnpj, canal: canalDoLink ? canal : 'direto', site: form.elements.site.value }),
-      signal: AbortSignal.timeout(45000),
-    });
-    resposta = await r.json();
-  } catch {
-    /* sem conexão, demora ou resposta inválida */
-  }
+  const pedido = { case: form.dataset.id, email, cnpj, canal: canalDoLink ? canal : 'direto', site: form.elements.site.value };
+  const resposta = await consultar(CASES_URL, pedido, 45000);
   if (!form.isConnected) return; // a pessoa abriu outro case enquanto este era enviado
   if (resposta?.ok === true) {
     form.innerHTML = `<div>${fechar}<h2>PDF a caminho</h2></div><p role="status">Enviamos o link para <b>${escapa(email)}</b>. Se não chegar em alguns minutos, olhe a caixa de spam.</p><p class="sm">O endereço está errado? Corrija e peça de novo.</p><button class="btn" type="button" data-fechar>Ver outros cases</button><button type="button" data-case="${form.dataset.id}">Corrigir o e-mail</button>`;
@@ -377,6 +434,12 @@ document.addEventListener('click', e => {
     itens = itens.filter(i => i.id !== d.remover);
     mudou();
     abrirPedido();
+  } else if (b.id === 'entregar') entregarPedido(b);
+  else if ('copiar' in d) {
+    navigator.clipboard?.writeText(mensagem()).then(
+      () => (b.textContent = 'Mensagem copiada'),
+      () => {},
+    );
   } else if ('seguir' in d) abrirDados();
   else if (b.id === 'abrir-pedido' || 'voltar' in d) abrirPedido();
   else if ('limpar' in d) {
@@ -395,7 +458,7 @@ document.addEventListener('input', e => {
     contato[campo.dataset.contato] = campo.value.trim();
     campo.removeAttribute('aria-invalid');
     $('erro-dados').textContent = '';
-    $('enviar').href = retorno.url(mensagem());
+    atualizarLink();
   } else return;
   guardar();
 });
